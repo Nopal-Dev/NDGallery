@@ -53,11 +53,11 @@ make DEPS="$PWD/.deps"
 
 ## Publicar una versión
 
-1. Sube `APP_VERSION` en `source/common.h` y en el `Makefile`.
+1. Sube `APP_VERSION` en `source/common.h` y en el `Makefile` (por ejemplo a `0.3.0`).
 2. Escribe los cambios en `RELEASE_NOTES.md` (la app muestra este texto al ofrecer la actualización).
-3. Crea y sube un tag: `git tag v0.3.0 && git push origin v0.3.0`.
+3. Haz push a `main`.
 
-GitHub Actions compila el `.nro` y lo publica en Releases; las Switch con NXGallery lo detectan al abrir la app.
+GitHub Actions compila el `.nro` y, si esa versión todavía no existe, crea la release `v0.3.0` con el `.nro` adjunto. Las Switch con NXGallery la detectan al abrir la app.
 
 Versión de prueba para PC (sin Switch; usa un álbum de ejemplo y guarda capturas de pantalla en `pc/out/`):
 

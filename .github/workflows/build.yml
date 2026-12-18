@@ -1,9 +1,12 @@
 name: Build
 
+# Every push to main builds NXGallery.nro. When APP_VERSION in source/common.h is a version that
+# has no release yet, the workflow publishes a GitHub Release (tag vX.Y.Z) with the .nro attached,
+# using RELEASE_NOTES.md as the description. The app checks that release to offer updates.
+
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -27,17 +30,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps
-          key: deps-${{ hashFiles('tools/build_deps.sh') }}
+          key: deps-${{ hashFiles('tools/build_deps.sh', 'tools/patches/*') }}
 
       - name: Build FFmpeg and mbedtls
         if: steps.deps-cache.outputs.cache-hit != 'true'
         run: ./tools/build_deps.sh "$GITHUB_WORKSPACE/.deps"
-
-      - name: Check version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          grep -q "APP_VERSION \"$TAG\"" source/common.h || { echo "Tag $TAG does not match APP_VERSION in source/common.h"; exit 1; }
 
       - name: Build NXGallery.nro
         run: make DEPS="$GITHUB_WORKSPACE/.deps"
@@ -47,9 +44,27 @@ jobs:
           name: NXGallery
           path: NXGallery.nro
 
+      - name: Is this a new version?
+        id: version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -o 'APP_VERSION "[^"]*"' source/common.h | cut -d'"' -f2)
+          MK=$(grep -o 'APP_VERSION[[:space:]]*:=[[:space:]]*[0-9.]*' Makefile | grep -o '[0-9][0-9.]*$')
+          [ "$VER" = "$MK" ] || { echo "APP_VERSION differs: common.h=$VER Makefile=$MK"; exit 1; }
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/v$VER")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$CODE" = "404" ]; then echo "new=true" >> "$GITHUB_OUTPUT"; else echo "new=false" >> "$GITHUB_OUTPUT"; fi
+          echo "v$VER -> release lookup HTTP $CODE"
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.new == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: NXGallery ${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
           files: NXGallery.nro
           body_path: RELEASE_NOTES.md
