@@ -1,4 +1,4 @@
-// NXGallery - in-app updates from GitHub Releases
+// NDGallery - in-app updates from GitHub Releases
 #pragma once
 #include "common.h"
 

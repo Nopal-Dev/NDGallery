@@ -1,4 +1,4 @@
-// NXGallery - scripted PC run: drives the app with fake input and saves screenshots
+// NDGallery - scripted PC run: drives the app with fake input and saves screenshots
 #include "../source/app.h"
 #include "../source/settings.h"
 #include "../source/updater.h"
@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
         static char pem[16384];
         if (f) { size_t n = fread(pem, 1, sizeof pem - 1, f); pem[n] = 0; fclose(f); updater_add_ca(pem); }
     }
-    plat_set_self_path("pc_config/NXGallery.nro");
+    plat_set_self_path("pc_config/NDGallery.nro");
     app_init();
     gfx_reset_clip(&c);
     app_render(&c, true);
@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "update")) {
-        system("mkdir -p pc_config && echo old-build > pc_config/NXGallery.nro");
+        system("mkdir -p pc_config && echo old-build > pc_config/NDGallery.nro");
         // the app checked for updates at start-up; wait for the answer
         u64 t0 = plat_ms();
         while (plat_ms() - t0 < 8000 && updater_info().state == UPD_CHECKING) { frame(0); usleep(20000); }

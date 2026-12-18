@@ -1,4 +1,4 @@
-// NXGallery - clip player
+// NDGallery - clip player
 //
 // Pipeline (three threads):
 //   decoder thread: reads the whole clip into memory, demuxes and decodes it with FFmpeg,

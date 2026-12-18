@@ -1,4 +1,4 @@
-// NXGallery - Switch platform layer (libnx)
+// NDGallery - Switch platform layer (libnx)
 #include <switch.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +17,13 @@ static u32         s_repeat_mask;
 static u64         s_repeat_next;
 
 bool plat_init(void) {
+    // the app was called NXGallery before 0.3.0: keep the user's settings
+    {
+        struct stat st;
+        if (stat("sdmc:/config/NDGallery", &st) != 0 && stat("sdmc:/config/NXGallery", &st) == 0)
+            rename("sdmc:/config/NXGallery", "sdmc:/config/NDGallery");
+    }
+
     s_set = R_SUCCEEDED(setInitialize());
     s_pl = R_SUCCEEDED(plInitialize(PlServiceType_User));
     s_net = R_SUCCEEDED(socketInitializeDefault());
@@ -118,7 +125,7 @@ bool plat_get_ip(char *out, size_t len) {
     return true;
 }
 
-const char *plat_config_dir(void) { return "sdmc:/config/NXGallery"; }
+const char *plat_config_dir(void) { return "sdmc:/config/NDGallery"; }
 
 int plat_system_lang(void) {
     if (!s_set) return 0;
@@ -129,7 +136,7 @@ int plat_system_lang(void) {
 }
 
 /* ---------------- misc ---------------- */
-static char s_self[512] = "sdmc:/switch/NXGallery.nro";
+static char s_self[512] = "sdmc:/switch/NDGallery.nro";
 
 void plat_set_self_path(const char *argv0) {
     if (!argv0 || !argv0[0]) return;

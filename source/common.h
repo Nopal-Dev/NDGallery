@@ -1,13 +1,14 @@
-// NXGallery - common types and platform interface
+// NDGallery - common types and platform interface
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
 
-#define APP_NAME    "NXGallery"
-#define APP_VERSION "0.2.3"
-#define UPDATE_REPO "Nopal-Dev/NXGallery"
-#define UPDATE_ASSET "NXGallery.nro"
+#define APP_NAME    "NDGallery"
+#define APP_VERSION "0.3.0"
+#define UPDATE_REPO "Nopal-Dev/NDGallery"
+#define UPDATE_ASSET "NDGallery.nro"
+#define UPDATE_ASSET_OLD "NXGallery.nro"   // name used before 0.3.0
 
 #define SCREEN_W 1280
 #define SCREEN_H 720

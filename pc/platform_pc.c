@@ -1,4 +1,4 @@
-// NXGallery - PC test platform (headless; used to check the UI and the web server)
+// NDGallery - PC test platform (headless; used to check the UI and the web server)
 #include "../source/common.h"
 #include "../source/settings.h"
 #include <stdio.h>
@@ -162,7 +162,7 @@ bool album_video_read(u64 h, s64 off, void *buf, size_t size, u64 *actual) {
 void album_video_close(u64 h) { fclose(s_vid[h]); s_vid[h] = NULL; }
 
 /* ---------------- misc ---------------- */
-static char s_self[512] = "pc_config/NXGallery.nro";
+static char s_self[512] = "pc_config/NDGallery.nro";
 void plat_set_self_path(const char *a) { if (a && a[0]) snprintf(s_self, sizeof s_self, "%s", a); }
 const char *plat_self_path(void) { return s_self; }
 int g_pc_relaunch;

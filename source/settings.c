@@ -1,4 +1,4 @@
-// NXGallery - settings and translations
+// NDGallery - settings and translations
 #include "settings.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -139,7 +139,7 @@ static const char *k_str[S_COUNT][2] = {
     [S_SET_PIN] = {"PIN when sharing", "PIN al compartir"},
     [S_SET_NAMES] = {"Downloaded file names", "Nombre de los archivos descargados"},
     [S_SET_RESET] = {"Reset to defaults", "Restablecer valores"},
-    [S_SET_ABOUT] = {"NXGallery " APP_VERSION " · free software (MIT)", "NXGallery " APP_VERSION " · software libre (MIT)"},
+    [S_SET_ABOUT] = {"NDGallery " APP_VERSION " · free software (MIT)", "NDGallery " APP_VERSION " · software libre (MIT)"},
     [S_DARK] = {"Dark", "Oscuro"},
     [S_LIGHT] = {"Light", "Claro"},
     [S_NEWEST] = {"Newest first", "Más recientes primero"},
@@ -166,10 +166,10 @@ static const char *k_str[S_COUNT][2] = {
     [S_SYSTEM] = {"System", "Sistema"},
     [S_H_PLAY] = {"Play", "Jugar"},
     [S_PLAY_TITLE] = {"Open this game?", "¿Abrir este juego?"},
-    [S_PLAY_BODY] = {"NXGallery will close and the game will start.", "NXGallery se va a cerrar y empezará el juego."},
+    [S_PLAY_BODY] = {"NDGallery will close and the game will start.", "NDGallery se va a cerrar y empezará el juego."},
     [S_PLAY_GO] = {"Play", "Jugar"},
     [S_PLAY_CANCEL] = {"Cancel", "Cancelar"},
-    [S_PLAY_APPLET] = {"To open games from here, start NXGallery by holding R while launching a game.", "Para abrir juegos desde aquí, abre NXGallery manteniendo R al iniciar un juego."},
+    [S_PLAY_APPLET] = {"To open games from here, start NDGallery by holding R while launching a game.", "Para abrir juegos desde aquí, abre NDGallery manteniendo R al iniciar un juego."},
     [S_PLAY_FAILED] = {"The game could not be started.", "No se pudo abrir el juego."},
     [S_PLAY_NOT_INSTALLED] = {"This game is not installed.", "Este juego no está instalado."},
     [S_SET_UPDATES] = {"Check for updates", "Buscar actualizaciones"},
@@ -183,12 +183,12 @@ static const char *k_str[S_COUNT][2] = {
     [S_UPD_AVAILABLE] = {"Version %s available", "Versión %s disponible"},
     [S_UPD_ERROR] = {"Couldn't check (%s)", "No se pudo revisar (%s)"},
     [S_UPD_TITLE] = {"Update available", "Actualización disponible"},
-    [S_UPD_BODY] = {"NXGallery %s is ready to install. You have %s.", "NXGallery %s está lista para instalarse. Tienes la %s."},
+    [S_UPD_BODY] = {"NDGallery %s is ready to install. You have %s.", "NDGallery %s está lista para instalarse. Tienes la %s."},
     [S_UPD_NOW] = {"Update", "Actualizar"},
     [S_UPD_LATER] = {"Later", "Después"},
     [S_UPD_DOWNLOADING] = {"Downloading update...", "Descargando la actualización..."},
     [S_UPD_DONE] = {"Update installed", "Actualización instalada"},
-    [S_UPD_RESTART] = {"Press A to restart NXGallery.", "Presiona A para reiniciar NXGallery."},
+    [S_UPD_RESTART] = {"Press A to restart NDGallery.", "Presiona A para reiniciar NDGallery."},
     [S_UPD_FAILED] = {"The update failed (%s). Nothing was changed.", "La actualización falló (%s). No se cambió nada."},
     [S_H_PLAYPAUSE] = {"Play / Pause", "Reproducir / Pausa"},
     [S_H_SEEK] = {"-5s / +5s", "-5 s / +5 s"},
@@ -196,8 +196,8 @@ static const char *k_str[S_COUNT][2] = {
     [S_PLAYER_LOADING] = {"Loading clip...", "Cargando clip..."},
     [S_UPD_OFFLINE] = {"no internet connection", "sin conexión a internet"},
     [S_H_STATS] = {"Performance", "Rendimiento"},
-    [S_APPLET_TIP] = {"For smoother clips, open NXGallery by holding R while starting a game.",
-                      "Para clips más fluidos, abre NXGallery manteniendo R al iniciar un juego."},
+    [S_APPLET_TIP] = {"For smoother clips, open NDGallery by holding R while starting a game.",
+                      "Para clips más fluidos, abre NDGallery manteniendo R al iniciar un juego."},
     [S_ST_DECODE] = {"Decoded", "Decodificados"},
     [S_ST_SHOWN] = {"Shown", "Mostrados"},
     [S_ST_DROPPED] = {"Skipped frames", "Cuadros saltados"},

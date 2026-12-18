@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the libraries NXGallery needs (FFmpeg for clip playback, mbedtls for HTTPS updates)
+# Builds the libraries NDGallery needs (FFmpeg for clip playback, mbedtls for HTTPS updates)
 # for the Nintendo Switch and installs them into $PREFIX (default: $DEVKITPRO/portlibs/switch).
 # The patches in tools/patches come from devkitPro's official packages (devkitPro/pacman-packages).
 set -euo pipefail

@@ -1,5 +1,5 @@
 #---------------------------------------------------------------------------------
-# NXGallery - Nintendo Switch homebrew (libnx)
+# NDGallery - Nintendo Switch homebrew (libnx)
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 
@@ -10,12 +10,12 @@ endif
 TOPDIR ?= $(CURDIR)
 include $(DEVKITPRO)/libnx/switch_rules
 
-APP_TITLE	:=	NXGallery
+APP_TITLE	:=	NDGallery
 APP_AUTHOR	:=	Nopal-Dev
-APP_VERSION	:=	0.2.3
+APP_VERSION	:=	0.3.0
 ICON		:=	icon.jpg
 
-TARGET		:=	NXGallery
+TARGET		:=	NDGallery
 BUILD		:=	build
 SOURCES		:=	source source/switch
 DATA		:=

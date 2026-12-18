@@ -1,4 +1,4 @@
-// NXGallery - main loop
+// NDGallery - main loop
 #include "app.h"
 #include "gfx.h"
 #include <stdio.h>

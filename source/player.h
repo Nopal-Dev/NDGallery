@@ -1,4 +1,4 @@
-// NXGallery - clip player (FFmpeg software decoding)
+// NDGallery - clip player (FFmpeg software decoding)
 #pragma once
 #include "common.h"
 #include "gfx.h"

@@ -1,4 +1,4 @@
-// NXGallery - tiny software renderer (RGBA8888, little-endian)
+// NDGallery - tiny software renderer (RGBA8888, little-endian)
 #include "gfx.h"
 #include <stdlib.h>
 #include <string.h>

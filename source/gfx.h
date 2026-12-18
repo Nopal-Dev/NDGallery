@@ -1,4 +1,4 @@
-// NXGallery - tiny software renderer
+// NDGallery - tiny software renderer
 #pragma once
 #include "common.h"
 

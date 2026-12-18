@@ -1,4 +1,4 @@
-// NXGallery - minimal HTTP server for sharing the album on the local network
+// NDGallery - minimal HTTP server for sharing the album on the local network
 #include "app.h"
 #include "settings.h"
 #include "web_page.h"

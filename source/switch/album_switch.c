@@ -1,4 +1,4 @@
-// NXGallery - album access on the Switch (caps:a + ns)
+// NDGallery - album access on the Switch (caps:a + ns)
 #include <switch.h>
 #include <stdlib.h>
 #include <string.h>

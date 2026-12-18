@@ -1,4 +1,4 @@
-// NXGallery - in-app updates from GitHub Releases (HTTPS with mbedtls)
+// NDGallery - in-app updates from GitHub Releases (HTTPS with mbedtls)
 #include "updater.h"
 #include "cacert.h"
 #include <stdio.h>
@@ -229,7 +229,7 @@ static int https_get(const char *url_in, const char *accept, Sink sink, void *ct
         if (!conn_open(c, host, port)) { conn_close(c); free(c); return -1; }
         char req[1600];
         snprintf(req, sizeof req,
-                 "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: NXGallery/" APP_VERSION "\r\nAccept: %s\r\n"
+                 "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: NDGallery/" APP_VERSION "\r\nAccept: %s\r\n"
                  "Accept-Encoding: identity\r\nConnection: close\r\n\r\n",
                  path, host, accept);
         if (!conn_write(c, req)) { conn_close(c); free(c); return -1; }
@@ -365,7 +365,7 @@ static void *check_thread(void *arg) {
     char notes[512] = "";
     const char *b = strstr(m.p, "\"body\"");
     if (b && (b = strchr(b + 6, '"'))) json_str(b + 1, notes, sizeof notes);
-    // find the asset URL ending in /NXGallery.nro
+    // find the asset URL ending in /NDGallery.nro (or the pre-0.3.0 name)
     char asset[512] = "";
     const char *p = m.p;
     while ((p = strstr(p, "\"browser_download_url\""))) {
@@ -375,6 +375,8 @@ static void *check_thread(void *arg) {
         json_str(q + 1, u, sizeof u);
         size_t ul = strlen(u), al = strlen("/" UPDATE_ASSET);
         if (ul > al && !strcmp(u + ul - al, "/" UPDATE_ASSET)) { snprintf(asset, sizeof asset, "%s", u); break; }
+        size_t ol = strlen("/" UPDATE_ASSET_OLD);
+        if (!asset[0] && ul > ol && !strcmp(u + ul - ol, "/" UPDATE_ASSET_OLD)) snprintf(asset, sizeof asset, "%s", u);
         p = q + 1;
     }
     free(m.p);

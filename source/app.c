@@ -1,4 +1,4 @@
-// NXGallery - application logic and screens
+// NDGallery - application logic and screens
 #include "app.h"
 #include "settings.h"
 #include "qrcodegen.h"
@@ -861,7 +861,7 @@ static int draw_status(Canvas *c, Theme *t, int right_x, int baseline) {
 static void draw_top(Canvas *c, Theme *t, const char *right) {
     gfx_rect(c, 0, 0, SCREEN_W, TOP_H, t->bg, 255);
     int x = MARGIN;
-    x += text_draw(c, x, 52, 30, t->text, "NX");
+    x += text_draw(c, x, 52, 30, t->text, "ND");
     x += text_draw(c, x, 52, 30, t->accent, "Gallery");
     x += 40;
     for (int i = 0; i < 4; i++) {
@@ -1184,7 +1184,7 @@ static void render_viewer(Canvas *c, Theme *t) {
 static void render_share(Canvas *c, Theme *t) {
     gfx_clear(c, t->bg);
     int x = MARGIN, y = 40;
-    x += text_draw(c, x, y + 30, 30, t->text, "NX");
+    x += text_draw(c, x, y + 30, 30, t->text, "ND");
     text_draw(c, x, y + 30, 30, t->accent, "Gallery");
     draw_status(c, t, SCREEN_W - MARGIN, y + 27);
     text_draw(c, MARGIN, y + 90, 34, t->text, T(S_SHARE_TITLE));
@@ -1435,7 +1435,7 @@ static void draw_update_dialog(Canvas *c, Theme *t) {
         text_draw(c, bx, by + 50, 18, t->text2, line);
     } else if (u.state == UPD_DONE) {
         text_draw(c, x + 32, y + 56, 28, t->text, T(S_UPD_DONE));
-        snprintf(line, sizeof line, "NXGallery %s", u.latest);
+        snprintf(line, sizeof line, "NDGallery %s", u.latest);
         text_draw(c, x + 32, y + 100, 20, t->text2, line);
         text_draw(c, x + 32, y + 160, 20, t->text, T(S_UPD_RESTART));
     } else {
@@ -1465,7 +1465,7 @@ static void setting_value(int row, char *out, size_t len) {
 static void render_settings(Canvas *c, Theme *t) {
     gfx_clear(c, t->bg);
     int x = MARGIN;
-    x += text_draw(c, x, 52, 30, t->text, "NX");
+    x += text_draw(c, x, 52, 30, t->text, "ND");
     x += text_draw(c, x, 52, 30, t->accent, "Gallery");
     text_draw(c, x + 24, 52, 30, t->text2, T(S_SETTINGS));
     draw_status(c, t, SCREEN_W - MARGIN, 49);
@@ -1562,8 +1562,8 @@ static void render_settings(Canvas *c, Theme *t) {
 
 static void render_loading(Canvas *c, Theme *t) {
     gfx_clear(c, t->bg);
-    int x = SCREEN_W / 2 - (text_width(40, "NX") + text_width(40, "Gallery")) / 2;
-    x += text_draw(c, x, SCREEN_H / 2 - 10, 40, t->text, "NX");
+    int x = SCREEN_W / 2 - (text_width(40, "ND") + text_width(40, "Gallery")) / 2;
+    x += text_draw(c, x, SCREEN_H / 2 - 10, 40, t->text, "ND");
     text_draw(c, x, SCREEN_H / 2 - 10, 40, t->accent, "Gallery");
     text_draw_center(c, SCREEN_W / 2, SCREEN_H / 2 + 40, 20, t->text2, T(S_LOADING));
 }

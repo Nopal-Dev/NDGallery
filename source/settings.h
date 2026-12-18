@@ -1,4 +1,4 @@
-// NXGallery - settings and translations
+// NDGallery - settings and translations
 #pragma once
 #include "common.h"
 

@@ -1,4 +1,4 @@
-// NXGallery - shared app state
+// NDGallery - shared app state
 #pragma once
 #include "common.h"
 #include "gfx.h"
