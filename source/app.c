@@ -568,6 +568,11 @@ static void player_sync(void) {
     if (plat_is_applet_mode() && !tip_shown) { tip_shown = true; s_applet_tip_until = plat_ms() + 7000; }
 }
 
+static void open_play_dialog(int gi);
+static bool game_launchable(int gi);
+static int play_dialog_input(const Input *in);
+static void draw_play_dialog(Canvas *c, Theme *t);
+
 static void clamp_pan(void) {
     float lim = 0.5f - 0.5f / s_zoom;
     if (lim < 0) lim = 0;
@@ -598,6 +603,7 @@ static void viewer_input(const Input *in) {
         if (in->touch_end && !s_vmoved && in->ty > 120 && in->ty < SCREEN_H - 120) player_toggle_pause(s_player);
         d &= ~(BTN_LEFT | BTN_RIGHT);
     }
+    if (d & BTN_PLUS) { open_play_dialog(g_items[s_view[s_vfocus]].game); return; }
     if (d & BTN_B) { player_stop(); s_screen = s_back_to; image_free(&s_full); s_full_for = -1; s_focus = s_vfocus; ensure_focus_visible(); s_dirty = true; return; }
     if (d & BTN_X) {
         int item = s_view[s_vfocus];
@@ -748,6 +754,9 @@ bool app_update(const Input *in) {
     int ur = upd_dialog_input(in);
     if (ur < 0) return false;
     if (ur > 0) return true;
+    int pr = play_dialog_input(in);
+    if (pr < 0) return false;
+    if (pr > 0) return true;
     if ((in->down & BTN_PLUS) && s_screen != SCR_SHARE && s_screen != SCR_VIEWER) return false;
     switch (s_screen) {
     case SCR_GALLERY: gallery_input(in); break;
@@ -1158,13 +1167,17 @@ static void render_viewer(Canvas *c, Theme *t) {
         snprintf(b2, sizeof b2, "%d:%02d", di / 60, di % 60);
         text_draw(c, MARGIN, by + 8, 16, 0xFFFFFF, a);
         text_draw(c, SCREEN_W - MARGIN - text_width(16, b2), by + 8, 16, 0xFFFFFF, b2);
-        const char *b[] = {"A", "</>", "L/R", "Y", "X", "B"};
-        const char *l[] = {T(S_H_PLAYPAUSE), T(S_H_SEEK), T(S_H_PREVNEXT), T(S_H_STATS), T(S_H_SHARE), T(S_H_BACK)};
-        draw_hints(c, &dark, b, l, 6);
+        const char *b[] = {"A", "</>", "L/R", "Y", "X", "+", "B"};
+        const char *l[] = {T(S_H_PLAYPAUSE), T(S_H_SEEK), T(S_H_PREVNEXT), T(S_H_STATS), T(S_H_SHARE), T(S_H_PLAY), T(S_H_BACK)};
+        bool pl = game_launchable(it->game);
+        if (!pl) { b[5] = b[6]; l[5] = l[6]; }
+        draw_hints(c, &dark, b, l, pl ? 7 : 6);
     } else {
-        const char *b[] = {"L/R", "ZL/ZR", "X", "B"};
-        const char *l[] = {T(S_H_PREVNEXT), T(S_H_ZOOM), T(S_H_SHARE), T(S_H_BACK)};
-        draw_hints(c, &dark, b, l, 4);
+        const char *b[] = {"L/R", "ZL/ZR", "X", "+", "B"};
+        const char *l[] = {T(S_H_PREVNEXT), T(S_H_ZOOM), T(S_H_SHARE), T(S_H_PLAY), T(S_H_BACK)};
+        bool pl = game_launchable(it->game);
+        if (!pl) { b[3] = b[4]; l[3] = l[4]; }
+        draw_hints(c, &dark, b, l, pl ? 5 : 4);
     }
 }
 
@@ -1259,6 +1272,110 @@ static bool upd_dialog_visible(void) {
 }
 
 // returns: 0 = not handled, 1 = handled, -1 = quit the app (restart)
+/* ---------------- launch the game of a capture ---------------- */
+static int  s_play_game = -1;     // game index shown in the dialog, -1 = closed
+static int  s_play_msg;           // 0 = ask, else a StrId with an error to show
+static bool s_play_quit;
+
+static bool game_launchable(int gi) {
+    if (gi < 0 || gi >= g_game_count) return false;
+    if ((g_games[gi].app_id >> 32) == 0x01000000ULL) return false;   // HOME menu and other system screens
+    return true;
+}
+
+static void open_play_dialog(int gi) {
+    if (!game_launchable(gi)) return;
+    if (s_player && !player_is_paused(s_player)) player_toggle_pause(s_player);
+    s_play_game = gi;
+    s_play_msg = g_games[gi].installed ? 0 : S_PLAY_NOT_INSTALLED;
+    if (!s_play_msg && plat_is_applet_mode()) s_play_msg = S_PLAY_APPLET;
+    s_dirty = true;
+}
+
+// 0 = not handled, 1 = handled, -1 = quit (the game starts after we exit)
+static int play_dialog_input(const Input *in) {
+    if (s_play_game < 0) return 0;
+    u32 d = in->down;
+    if (d & BTN_B) { s_play_game = -1; s_dirty = true; return 1; }
+    if ((d & BTN_A) && !s_play_msg) {
+        player_stop();
+        int r = plat_launch_game(g_games[s_play_game].app_id);
+        if (r == 0) { s_play_quit = true; return -1; }
+        s_play_msg = r == 1 ? S_PLAY_APPLET : S_PLAY_FAILED;
+        s_dirty = true;
+    } else if ((d & BTN_A) && s_play_msg) {
+        s_play_game = -1;
+        s_dirty = true;
+    }
+    return 1;
+}
+
+static void draw_pill_button(Canvas *c, Theme *t, int x, int y, int bw, int bh, bool primary, const char *btn, const char *label) {
+    gfx_rrect(c, x, y, bw, bh, bh / 2, primary ? t->accent : t->surface2, 255);
+    int w = 36 + text_width(19, label);
+    int bx = x + (bw - w) / 2;
+    gfx_circle(c, bx + 13, y + bh / 2, 13, primary ? t->on_accent : t->text, 255);
+    text_draw_center(c, bx + 13, y + bh / 2 + 6, 16, primary ? t->accent : t->surface2, btn);
+    text_draw(c, bx + 36, y + bh / 2 + 7, 19, primary ? t->on_accent : t->text, label);
+}
+
+static void draw_play_dialog(Canvas *c, Theme *t) {
+    if (s_play_game < 0) return;
+    AlbumGame *g = &g_games[s_play_game];
+    gfx_rect(c, 0, 0, SCREEN_W, SCREEN_H, 0x000000, 150);
+    int w = 640, h = 300, x = (SCREEN_W - w) / 2, y = (SCREEN_H - h) / 2;
+    gfx_rrect(c, x, y, w, h, 20, t->surface, 255);
+    int gi = s_play_game, is = 96;
+    if (!s_game_icon_tried[gi] && g->icon_jpg) {
+        s_game_icon_tried[gi] = true;
+        image_from_jpeg(&s_game_icons[gi], g->icon_jpg, g->icon_size);
+    }
+    if (s_game_icons[gi].px) {
+        gfx_image_cover(c, &s_game_icons[gi], x + 32, y + 32, is, is, 255);
+        gfx_round_corners(c, x + 32, y + 32, is, is, 14, t->surface);
+    } else {
+        gfx_rrect(c, x + 32, y + 32, is, is, 14, t->accent, 255);
+        char ini[2] = {g->name[0] ? g->name[0] : '?', 0};
+        text_draw_center(c, x + 32 + is / 2, y + 32 + is / 2 + 14, 40, t->on_accent, ini);
+    }
+    int tx = x + 32 + is + 24, tw = w - (tx - x) - 32;
+    text_draw_fit(c, tx, y + 62, 18, t->text2, T(S_PLAY_TITLE), tw);
+    text_draw_fit(c, tx, y + 100, 26, t->text, g->name, tw);
+    const char *body = s_play_msg ? T((StrId)s_play_msg) : T(S_PLAY_BODY);
+    // wrap the message on two lines if needed
+    char buf[256];
+    snprintf(buf, sizeof buf, "%s", body);
+    int ly = y + 170, maxw = w - 64;
+    char *p = buf;
+    while (*p && ly < y + 230) {
+        int len = (int)strlen(p), cut = len;
+        char save;
+        while (cut > 0) {
+            save = p[cut]; p[cut] = 0;
+            int fits = text_width(19, p) <= maxw;
+            p[cut] = save;
+            if (fits) break;
+            while (cut > 0 && p[cut - 1] != ' ') cut--;
+            if (cut > 0) cut--;
+        }
+        if (cut <= 0) cut = len;
+        save = p[cut]; p[cut] = 0;
+        text_draw(c, x + 32, ly, 19, s_play_msg ? t->text : t->text2, p);
+        p[cut] = save;
+        p += cut;
+        while (*p == ' ') p++;
+        ly += 28;
+    }
+    int bw = 200, bh = 52, by = y + h - 80;
+    int rx = x + w - 32 - bw;
+    if (s_play_msg) {
+        draw_pill_button(c, t, rx, by, bw, bh, true, "A", "OK");
+    } else {
+        draw_pill_button(c, t, rx, by, bw, bh, true, "A", T(S_PLAY_GO));
+        draw_pill_button(c, t, rx - 16 - bw, by, bw, bh, false, "B", T(S_PLAY_CANCEL));
+    }
+}
+
 static int upd_dialog_input(const Input *in) {
     if (!upd_dialog_visible()) return 0;
     UpdState st = updater_info().state;
@@ -1474,6 +1591,7 @@ bool app_render(Canvas *c, bool force) {
     case SCR_SHARE: render_share(c, &t); break;
     case SCR_SETTINGS: render_settings(c, &t); break;
     }
+    draw_play_dialog(c, &t);
     draw_update_dialog(c, &t);
     return true;
 }

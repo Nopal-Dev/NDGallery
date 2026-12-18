@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 #define APP_NAME    "NXGallery"
-#define APP_VERSION "0.2.2"
+#define APP_VERSION "0.2.3"
 #define UPDATE_REPO "Nopal-Dev/NXGallery"
 #define UPDATE_ASSET "NXGallery.nro"
 
@@ -70,6 +70,8 @@ bool        plat_clock(int *hour, int *minute);           // local time
 bool        plat_battery(int *percent, bool *charging);      // true when started from the Album (less CPU and memory)
 const char *plat_self_path(void);           // path of this .nro
 void        plat_set_self_path(const char *argv0);
+// 0 = the system will start the game once we exit, 1 = not possible in applet mode, 2 = failed
+int         plat_launch_game(u64 app_id);
 void        plat_relaunch(void);            // ask the homebrew loader to start this .nro again after exit
 void        plat_rand(void *buf, size_t len);
 
@@ -97,6 +99,7 @@ typedef struct {
     int  count;
     u8  *icon_jpg;      // may be NULL
     size_t icon_size;
+    bool installed;     // the game can be launched from here
 } AlbumGame;
 
 bool album_init(void);

@@ -559,3 +559,5 @@ void player_seek(Player *p, double t) {
 }
 
 void player_restart(Player *p) { player_seek(p, 0); }
+
+bool player_is_paused(Player *p) { return p && p->paused; }

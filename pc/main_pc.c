@@ -63,6 +63,22 @@ int main(int argc, char **argv) {
     shot("01_gallery");
 
     if (argc > 1 && !strcmp(argv[1], "restore")) { shot("r1_restored"); app_exit(); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "play")) {
+        press(BTN_A); settle(4);
+        press(BTN_PLUS); settle(2); shot("p1_dialog");
+        press(BTN_B); settle(2); shot("p2_cancelled");
+        press(BTN_PLUS); settle(2);
+        Input in = {0}; in.down = BTN_A;
+        bool keep = app_update(&in);
+        printf("after A: keep_running=%d\n", keep);
+        app_exit();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "play_applet")) {
+        press(BTN_A); settle(4);
+        press(BTN_PLUS); settle(2); shot("p3_applet");
+        app_exit(); return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "touch")) {
         for (int i = 0; i < 5; i++) press(BTN_DOWN);
         press(BTN_RIGHT);

@@ -21,6 +21,7 @@ PlayerState player_state(Player *p);
 double      player_position(Player *p);   // seconds
 double      player_duration(Player *p);   // seconds
 void        player_toggle_pause(Player *p);
+bool        player_is_paused(Player *p);
 void        player_seek(Player *p, double seconds_abs);
 void        player_restart(Player *p);
 PlayerStats player_stats(Player *p);

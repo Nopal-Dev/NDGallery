@@ -49,6 +49,7 @@ static void game_info(AlbumGame *g) {
     u64 actual = 0;
     if (R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, g->app_id, buf, sizeof(*buf), &actual)) &&
         actual >= sizeof(NacpStruct)) {
+        g->installed = true;
         NacpLanguageEntry *le = NULL;
         if (R_SUCCEEDED(nacpGetLanguageEntry(&buf->nacp, &le)) && le && le->name[0])
             { size_t l = strnlen(le->name, sizeof le->name); if (l >= sizeof g->name) l = sizeof g->name - 1; memcpy(g->name, le->name, l); g->name[l] = 0; }

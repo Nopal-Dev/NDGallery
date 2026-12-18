@@ -285,3 +285,8 @@ bool plat_battery(int *percent, bool *charging) {
     *charging = ct != PsmChargerType_Unconnected;
     return true;
 }
+
+int plat_launch_game(u64 app_id) {
+    if (plat_is_applet_mode()) return 1;
+    return R_SUCCEEDED(appletRequestLaunchApplication(app_id, NULL)) ? 0 : 2;
+}

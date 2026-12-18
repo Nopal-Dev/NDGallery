@@ -86,6 +86,7 @@ bool album_scan(AlbumItem **items, int *count, AlbumGame **games, int *game_coun
         if (k == gc) {
             g = realloc(g, sizeof(AlbumGame) * (size_t)(gc + 1));
             memset(&g[gc], 0, sizeof(AlbumGame));
+            g[gc].installed = true;
             snprintf(g[gc].name, sizeof g[gc].name, "%s", game);
             char icon[200], ip[300];
             snprintf(icon, sizeof icon, "icon_%s.jpg", game);
@@ -215,3 +216,10 @@ bool plat_clock(int *h, int *m) {
     time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); *h = tm.tm_hour; *m = tm.tm_min; return true;
 }
 bool plat_battery(int *p, bool *c) { *p = 76; *c = false; return true; }
+u64 g_pc_launched;
+int plat_launch_game(u64 app_id) {
+    if (getenv("NXG_APPLET")) return 1;
+    g_pc_launched = app_id ? app_id : 1;
+    fprintf(stderr, "launch game %016llx\n", (unsigned long long)app_id);
+    return 0;
+}
