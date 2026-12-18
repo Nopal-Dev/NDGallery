@@ -5,6 +5,12 @@
 
 typedef struct Player Player;
 
+typedef struct {
+    float decode_fps, shown_fps;
+    int dropped, lag_level, queue, threads;
+    bool in_memory, applet_mode;
+} PlayerStats;
+
 typedef enum { PLAYER_LOADING, PLAYER_PLAYING, PLAYER_PAUSED, PLAYER_ENDED, PLAYER_ERROR } PlayerState;
 
 Player     *player_open(const AlbumItem *it);
@@ -17,3 +23,4 @@ double      player_duration(Player *p);   // seconds
 void        player_toggle_pause(Player *p);
 void        player_seek(Player *p, double seconds_abs);
 void        player_restart(Player *p);
+PlayerStats player_stats(Player *p);

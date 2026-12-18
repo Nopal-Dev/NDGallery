@@ -1,3 +1,3 @@
-- Clips play inside the gallery, with sound / Los clips se reproducen dentro de la galería, con sonido
-- Updates from the app: NXGallery tells you when there is a new version and installs it / Actualizaciones desde la app: NXGallery avisa cuando hay versión nueva y la instala
-- New settings: check for updates automatically, check now / Nuevos ajustes: buscar actualizaciones automáticamente y buscar ahora
+- Smoother clips: the clip is loaded into memory, sound runs on its own thread and the decoder skips work when the console falls behind / Clips más fluidos: el clip se carga en memoria, el sonido va en su propio hilo y el decodificador se aligera cuando la consola se atrasa
+- Press Y while a clip plays to see performance numbers / Presiona Y mientras se reproduce un clip para ver el rendimiento
+- Tip when NXGallery runs from the Album (less CPU): open it holding R while starting a game / Aviso cuando NXGallery se abre desde el Álbum (menos CPU): ábrelo manteniendo R al iniciar un juego

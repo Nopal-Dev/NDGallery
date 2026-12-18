@@ -187,6 +187,18 @@ static const char *k_str[S_COUNT][2] = {
     [S_PLAYER_ERROR] = {"This clip can't be played.", "Este clip no se puede reproducir."},
     [S_PLAYER_LOADING] = {"Loading clip...", "Cargando clip..."},
     [S_UPD_OFFLINE] = {"no internet connection", "sin conexión a internet"},
+    [S_H_STATS] = {"Performance", "Rendimiento"},
+    [S_APPLET_TIP] = {"For smoother clips, open NXGallery by holding R while starting a game.",
+                      "Para clips más fluidos, abre NXGallery manteniendo R al iniciar un juego."},
+    [S_ST_DECODE] = {"Decoded", "Decodificados"},
+    [S_ST_SHOWN] = {"Shown", "Mostrados"},
+    [S_ST_DROPPED] = {"Skipped frames", "Cuadros saltados"},
+    [S_ST_LEVEL] = {"Saving level", "Nivel de ahorro"},
+    [S_ST_THREADS] = {"Decoder threads", "Hilos del decodificador"},
+    [S_ST_MODE] = {"Mode", "Modo"},
+    [S_ST_MEM] = {"Clip in memory", "Clip en memoria"},
+    [S_ST_APP] = {"application", "aplicación"},
+    [S_ST_APPLET] = {"applet (Album)", "applet (Álbum)"},
 };
 
 const char *T(StrId id) {

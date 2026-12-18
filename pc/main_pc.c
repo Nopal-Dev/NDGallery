@@ -64,10 +64,18 @@ int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "video")) {
         press(BTN_R); press(BTN_R);          // Videos tab
         frame(BTN_A);                        // open first clip
+        frame(BTN_Y);                        // performance overlay
         u64 t0 = plat_ms();
         int frames = 0;
-        while (plat_ms() - t0 < 2500) { frame(0); frames++; usleep(16000); }
-        printf("rendered %d frames in 2.5 s\n", frames);
+        double lastpos = -1; int changes = 0, maxgap = 0, gap = 0;
+        extern double pc_player_pos(void);
+        while (plat_ms() - t0 < 6000) {
+            frame(0); frames++; usleep(16000);
+            double pos = pc_player_pos();
+            if (pos != lastpos) { changes++; if (gap > maxgap && lastpos >= 0) maxgap = gap; gap = 0; lastpos = pos; } else gap++;
+        }
+        printf("distinct frames shown in 6 s: %d, longest freeze: %d loops (~%d ms)\n", changes, maxgap, maxgap * 17);
+        printf("rendered %d loops\n", frames);
         shot("v1_playing");
         frame(BTN_A); settle(3); shot("v2_paused");
         usleep(800000); frame(0); shot("v2b_still_paused");

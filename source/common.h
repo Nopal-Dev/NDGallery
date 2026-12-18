@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 #define APP_NAME    "NXGallery"
-#define APP_VERSION "0.2.0"
+#define APP_VERSION "0.2.1"
 #define UPDATE_REPO "Nopal-Dev/NXGallery"
 #define UPDATE_ASSET "NXGallery.nro"
 
@@ -63,6 +63,7 @@ const char *plat_config_dir(void);
 int         plat_system_lang(void);         // 0 = English, 1 = Spanish
 void        plat_sleep_ms(int ms);
 void        plat_cpu_boost(bool on);        // faster CPU while playing clips
+bool        plat_is_applet_mode(void);      // true when started from the Album (less CPU and memory)
 const char *plat_self_path(void);           // path of this .nro
 void        plat_set_self_path(const char *argv0);
 void        plat_relaunch(void);            // ask the homebrew loader to start this .nro again after exit

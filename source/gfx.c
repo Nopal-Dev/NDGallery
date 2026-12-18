@@ -193,6 +193,11 @@ void gfx_image_cover(Canvas *c, const Image *img, int x, int y, int w, int h, in
 
 void gfx_image_fit(Canvas *c, const Image *img, int x, int y, int w, int h) {
     if (!img || !img->px) return;
+    // fast path: same size as the target and fully visible (video frames)
+    if (img->w == w && img->h == h && x >= c->cx0 && y >= c->cy0 && x + w <= c->cx1 && y + h <= c->cy1) {
+        for (int yy = 0; yy < h; yy++) memcpy(c->px + (y + yy) * c->stride + x, img->px + yy * img->w, (size_t)w * 4);
+        return;
+    }
     float s = fminf((float)w / img->w, (float)h / img->h);
     int dw = (int)(img->w * s), dh = (int)(img->h * s);
     gfx_image_region(c, img, 0, 0, img->w, img->h, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);

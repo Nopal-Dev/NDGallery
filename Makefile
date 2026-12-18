@@ -12,7 +12,7 @@ include $(DEVKITPRO)/libnx/switch_rules
 
 APP_TITLE	:=	NXGallery
 APP_AUTHOR	:=	Nopal-Dev
-APP_VERSION	:=	0.2.0
+APP_VERSION	:=	0.2.1
 ICON		:=	icon.jpg
 
 TARGET		:=	NXGallery

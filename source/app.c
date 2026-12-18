@@ -457,7 +457,12 @@ static void games_input(const Input *in) {
 static Player *s_player;
 static int     s_player_item = -1;
 static u64     s_osd_until;
+static bool    s_show_stats;
+static u64     s_applet_tip_until;
 
+#ifdef NXGALLERY_PC
+double pc_player_pos(void);
+#endif
 static void player_stop(void) {
     if (s_player) { player_close(s_player); s_player = NULL; }
     s_player_item = -1;
@@ -473,6 +478,8 @@ static void player_sync(void) {
     s_player = player_open(&g_items[item]);
     s_player_item = item;
     s_osd_until = plat_ms() + 3000;
+    static bool tip_shown;
+    if (plat_is_applet_mode() && !tip_shown) { tip_shown = true; s_applet_tip_until = plat_ms() + 7000; }
 }
 
 static void viewer_input(const Input *in) {
@@ -481,6 +488,7 @@ static void viewer_input(const Input *in) {
     if (d || in->touch_start) s_osd_until = plat_ms() + 3000;
     if (is_vid && s_player) {
         if (d & BTN_A) player_toggle_pause(s_player);
+        if (d & BTN_Y) s_show_stats = !s_show_stats;
         if (d & BTN_LEFT) player_seek(s_player, player_position(s_player) - 5);
         if (d & BTN_RIGHT) player_seek(s_player, player_position(s_player) + 5);
         if (in->touch_end && abs(in->tx - s_touch_x0) <= 20 && in->ty > 120 && in->ty < SCREEN_H - 120) player_toggle_pause(s_player);
@@ -896,6 +904,28 @@ static void render_viewer(Canvas *c, Theme *t) {
             }
         }
     }
+    if (it->is_video && s_player && s_show_stats) {
+        PlayerStats st = player_stats(s_player);
+        char l[8][96];
+        snprintf(l[0], 96, "%s: %.1f fps", T(S_ST_DECODE), st.decode_fps);
+        snprintf(l[1], 96, "%s: %.1f fps", T(S_ST_SHOWN), st.shown_fps);
+        snprintf(l[2], 96, "%s: %d", T(S_ST_DROPPED), st.dropped);
+        snprintf(l[3], 96, "%s: %d / 3", T(S_ST_LEVEL), st.lag_level);
+        snprintf(l[4], 96, "%s: %d", T(S_ST_THREADS), st.threads);
+        snprintf(l[5], 96, "%s: %s", T(S_ST_MODE), st.applet_mode ? T(S_ST_APPLET) : T(S_ST_APP));
+        snprintf(l[6], 96, "%s: %s", T(S_ST_MEM), st.in_memory ? T(S_ON) : T(S_OFF));
+        snprintf(l[7], 96, "%s: %d", g_set.lang ? "Cola" : "Queue", st.queue);
+        int bx = SCREEN_W - MARGIN - 330, by = 110;
+        gfx_rrect(c, bx, by, 330, 8 * 26 + 24, 12, 0x000000, 190);
+        for (int i = 0; i < 8; i++) text_draw(c, bx + 16, by + 32 + i * 26, 17, 0xFFFFFF, l[i]);
+    }
+    if (it->is_video && plat_ms() < s_applet_tip_until) {
+        const char *tip = T(S_APPLET_TIP);
+        int tw = text_width(18, tip) + 48;
+        gfx_rrect(c, (SCREEN_W - tw) / 2, SCREEN_H - 210, tw, 48, 24, t->accent, 235);
+        text_draw_center(c, SCREEN_W / 2, SCREEN_H - 180, 18, t->on_accent, tip);
+        s_dirty = true;
+    }
     if (!osd) return;
     // overlay
     gfx_vgradient(c, 0, 0, SCREEN_W, 110, 0x000000, 200, 0);
@@ -933,9 +963,9 @@ static void render_viewer(Canvas *c, Theme *t) {
         snprintf(b2, sizeof b2, "%d:%02d", di / 60, di % 60);
         text_draw(c, MARGIN, by + 8, 16, 0xFFFFFF, a);
         text_draw(c, SCREEN_W - MARGIN - text_width(16, b2), by + 8, 16, 0xFFFFFF, b2);
-        const char *b[] = {"A", "</>", "L/R", "X", "B"};
-        const char *l[] = {T(S_H_PLAYPAUSE), T(S_H_SEEK), T(S_H_PREVNEXT), T(S_H_SHARE), T(S_H_BACK)};
-        draw_hints(c, &dark, b, l, 5);
+        const char *b[] = {"A", "</>", "L/R", "Y", "X", "B"};
+        const char *l[] = {T(S_H_PLAYPAUSE), T(S_H_SEEK), T(S_H_PREVNEXT), T(S_H_STATS), T(S_H_SHARE), T(S_H_BACK)};
+        draw_hints(c, &dark, b, l, 6);
     } else {
         const char *b[] = {"L/R", "ZL/ZR", "X", "B"};
         const char *l[] = {T(S_H_PREVNEXT), T(S_H_ZOOM), T(S_H_SHARE), T(S_H_BACK)};
@@ -1250,3 +1280,7 @@ bool app_render(Canvas *c, bool force) {
     draw_update_dialog(c, &t);
     return true;
 }
+
+#ifdef NXGALLERY_PC
+double pc_player_pos(void) { return s_player ? player_position(s_player) : -1; }
+#endif

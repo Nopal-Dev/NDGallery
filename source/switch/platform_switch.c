@@ -255,3 +255,8 @@ void plat_audio_close(void) {
     audoutExit();
     s_aopen = false;
 }
+
+bool plat_is_applet_mode(void) {
+    AppletType t = appletGetAppletType();
+    return t != AppletType_Application && t != AppletType_SystemApplication;
+}

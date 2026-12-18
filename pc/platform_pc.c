@@ -209,3 +209,4 @@ u64 plat_audio_played(void) {
 }
 void plat_audio_flush(void) { pthread_mutex_lock(&s_am); s_written = s_played = 0; s_last = 0; pthread_mutex_unlock(&s_am); }
 void plat_audio_close(void) { s_aopen = false; }
+bool plat_is_applet_mode(void) { return getenv("NXG_APPLET") != NULL; }
