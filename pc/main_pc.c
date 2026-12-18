@@ -1,0 +1,172 @@
+// NXGallery - scripted PC run: drives the app with fake input and saves screenshots
+#include "../source/app.h"
+#include "../source/settings.h"
+#include "../source/updater.h"
+#include "../source/player.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "../source/stb_image_write.h"
+
+static Canvas c;
+
+static void frame(u32 down) {
+    Input in = {0};
+    in.down = down;
+    app_update(&in);
+    gfx_reset_clip(&c);
+    app_render(&c, false);
+}
+
+static void settle(int n) { for (int i = 0; i < n; i++) frame(0); }
+
+static void shot(const char *name) {
+    char p[256];
+    snprintf(p, sizeof p, "pc/out/%s.png", name);
+    // convert to opaque RGB
+    u8 *rgb = malloc(SCREEN_W * SCREEN_H * 3);
+    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
+        u32 v = c.px[i];
+        rgb[i * 3] = v & 0xFF; rgb[i * 3 + 1] = (v >> 8) & 0xFF; rgb[i * 3 + 2] = (v >> 16) & 0xFF;
+    }
+    stbi_write_png(p, SCREEN_W, SCREEN_H, 3, rgb, SCREEN_W * 3);
+    free(rgb);
+    printf("saved %s\n", p);
+}
+
+static void press(u32 b) { frame(b); settle(12); }
+
+int main(int argc, char **argv) {
+    system("mkdir -p pc/out && rm -rf pc_config");
+    c.w = SCREEN_W; c.h = SCREEN_H; c.stride = SCREEN_W;
+    c.px = malloc(sizeof(u32) * SCREEN_W * SCREEN_H);
+    size_t fsz;
+    const void *font = plat_font(&fsz);
+    font_init(font, fsz);
+    album_init();
+    if (getenv("NXG_API_BASE")) updater_set_api_base(getenv("NXG_API_BASE"));
+    if (getenv("NXG_TEST_CA")) {
+        FILE *f = fopen(getenv("NXG_TEST_CA"), "rb");
+        static char pem[16384];
+        if (f) { size_t n = fread(pem, 1, sizeof pem - 1, f); pem[n] = 0; fclose(f); updater_add_ca(pem); }
+    }
+    plat_set_self_path("pc_config/NXGallery.nro");
+    app_init();
+    gfx_reset_clip(&c);
+    app_render(&c, true);
+    shot("00_loading");
+    settle(20);
+    shot("01_gallery");
+
+    if (argc > 1 && !strcmp(argv[1], "video")) {
+        press(BTN_R); press(BTN_R);          // Videos tab
+        frame(BTN_A);                        // open first clip
+        u64 t0 = plat_ms();
+        int frames = 0;
+        while (plat_ms() - t0 < 2500) { frame(0); frames++; usleep(16000); }
+        printf("rendered %d frames in 2.5 s\n", frames);
+        shot("v1_playing");
+        frame(BTN_A); settle(3); shot("v2_paused");
+        usleep(800000); frame(0); shot("v2b_still_paused");
+        frame(BTN_A);                        // resume
+        frame(BTN_RIGHT);                    // +5 s
+        t0 = plat_ms();
+        while (plat_ms() - t0 < 1000) { frame(0); usleep(16000); }
+        shot("v3_after_seek");
+        t0 = plat_ms();
+        while (plat_ms() - t0 < 5000) { frame(0); usleep(16000); }
+        shot("v4_ended");
+        frame(BTN_A);                        // replay
+        t0 = plat_ms();
+        while (plat_ms() - t0 < 1500) { frame(0); usleep(16000); }
+        shot("v5_replay");
+        frame(BTN_B); settle(3);
+        shot("v6_back");
+        app_exit();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "update")) {
+        system("mkdir -p pc_config && echo old-build > pc_config/NXGallery.nro");
+        // the app checked for updates at start-up; wait for the answer
+        u64 t0 = plat_ms();
+        while (plat_ms() - t0 < 8000 && updater_info().state == UPD_CHECKING) { frame(0); usleep(20000); }
+        settle(3);
+        printf("state=%d latest=%s err=%s\n", updater_info().state, updater_info().latest, updater_info().error);
+        shot("u1_dialog");
+        frame(BTN_A);
+        t0 = plat_ms();
+        while (plat_ms() - t0 < 15000 && updater_info().state == UPD_DOWNLOADING) { frame(0); usleep(20000); }
+        settle(3);
+        printf("state=%d err=%s\n", updater_info().state, updater_info().error);
+        shot("u2_done");
+        extern int g_pc_relaunch;
+        Input in = {0}; in.down = BTN_A;
+        bool keep = app_update(&in);
+        printf("app continues=%d relaunch=%d\n", keep, g_pc_relaunch);
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "serve")) {
+        press(BTN_X);
+        shot("serve_share");
+        printf("PIN=%s\n", server_pin());
+        fflush(stdout);
+        int secs = argc > 2 ? atoi(argv[2]) : 20;
+        for (int i = 0; i < secs * 10; i++) { usleep(100000); frame(0); }
+        shot("serve_share_after");
+        app_exit();
+        return 0;
+    }
+
+    for (int i = 0; i < 4; i++) press(BTN_DOWN);
+    shot("02_gallery_scrolled");
+    for (int i = 0; i < 6; i++) press(BTN_DOWN);
+    shot("03_gallery_loaded_more");
+    press(BTN_Y); press(BTN_A); press(BTN_RIGHT); press(BTN_A); press(BTN_RIGHT); press(BTN_RIGHT); press(BTN_A);
+    shot("04_select_mode");
+    press(BTN_B);
+    for (int i = 0; i < 10; i++) press(BTN_UP);
+    press(BTN_A); settle(4);
+    shot("05_viewer");
+    press(BTN_ZR); settle(2);
+    shot("06_viewer_zoom");
+    press(BTN_ZL);
+    // find a video
+    for (int i = 0; i < 40; i++) {
+        press(BTN_RIGHT);
+        char tmp[8]; (void)tmp;
+        // stop on first video: check pixel? simpler: rely on known sample ordering
+    }
+    shot("07_viewer_later");
+    press(BTN_B);
+    press(BTN_R); press(BTN_R);
+    shot("08_videos_tab");
+    press(BTN_R);
+    shot("09_games");
+    press(BTN_RIGHT); press(BTN_A);
+    shot("10_game_filtered");
+    press(BTN_B);
+    press(BTN_L); press(BTN_L); press(BTN_L);
+    press(BTN_MINUS);
+    shot("11_settings_en_dark");
+    press(BTN_A); // language -> Spanish
+    press(BTN_DOWN); press(BTN_A); // theme -> light
+    press(BTN_DOWN); press(BTN_RIGHT); press(BTN_RIGHT); press(BTN_RIGHT); // accent -> purple
+    press(BTN_DOWN); press(BTN_RIGHT); // initial items -> 20
+    press(BTN_DOWN); press(BTN_RIGHT); // columns -> 5
+    shot("12_settings_es_light");
+    press(BTN_B);
+    shot("13_gallery_es_light_5cols");
+    press(BTN_X); settle(3);
+    shot("14_share");
+    press(BTN_B);
+    press(BTN_MINUS);
+    for (int i = 0; i < 9; i++) press(BTN_DOWN);
+    press(BTN_A);
+    shot("15_settings_reset");
+    press(BTN_B);
+    app_exit();
+    return 0;
+}

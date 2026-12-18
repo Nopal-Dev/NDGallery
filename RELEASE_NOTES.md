@@ -1,0 +1,3 @@
+- Clips play inside the gallery, with sound / Los clips se reproducen dentro de la galería, con sonido
+- Updates from the app: NXGallery tells you when there is a new version and installs it / Actualizaciones desde la app: NXGallery avisa cuando hay versión nueva y la instala
+- New settings: check for updates automatically, check now / Nuevos ajustes: buscar actualizaciones automáticamente y buscar ahora

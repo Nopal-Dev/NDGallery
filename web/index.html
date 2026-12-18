@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121316">
+<title>NXGallery</title>
+<style>
+:root{--accent:{{ACCENT}};--bg:#121316;--surface:#1c1e23;--surface2:#272a31;--text:#f1f2f4;--text2:#9ea4af;--line:#30333b}
+@media (prefers-color-scheme:light){:root{--bg:#f3f4f6;--surface:#fff;--surface2:#e4e6ea;--text:#16181c;--text2:#5b616c;--line:#d5d8de}}
+a{text-decoration:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:96px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px}
+h1{font-size:20px;margin:0;flex:1}
+h1 span{color:var(--accent)}
+.count{color:var(--text2);font-size:13px}
+.bar{display:flex;gap:8px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.chip,select,.btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+select{appearance:none;padding-right:14px;max-width:180px}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+main{padding:4px 12px}
+.day{font-weight:600;font-size:15px;margin:18px 4px 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--surface2);cursor:pointer;border:2px solid transparent}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .vid{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px}
+.card .chk{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:none}
+.sel .card .chk{display:block}
+.card.picked{border-color:var(--accent)}
+.card.picked .chk{background:var(--accent);border-color:var(--accent)}
+.card.picked .chk:after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.more{display:block;margin:20px auto;}
+.empty{text-align:center;color:var(--text2);margin-top:60px}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);display:none;align-items:center;gap:10px;z-index:6}
+.sel .dock{display:flex}
+.dock .info{flex:1;color:var(--text2)}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.lb{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:10}
+.lb.open{display:flex}
+.lb .head{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff}
+.lb .head .t{flex:1;min-width:0}
+.lb .head .g{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb .head .d{color:#bbb;font-size:13px}
+.lb .stage{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+.lb .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.lb .note{position:absolute;bottom:16px;left:16px;right:16px;text-align:center;color:#ddd;font-size:14px}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.12);color:#fff;border:0;width:44px;height:44px;border-radius:50%;font-size:22px;cursor:pointer}
+.lb .prev{left:10px}.lb .next{right:10px}
+.lb .foot{padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center}
+.lb .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+.lb .primary{background:var(--accent)}
+.pin{max-width:320px;margin:18vh auto;text-align:center;padding:0 20px}
+.pin input{width:100%;font-size:28px;text-align:center;letter-spacing:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);margin:16px 0}
+.pin .err{color:#ff4d5e;min-height:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const LANG="{{LANG}}",K="{{K}}",NEEDPIN={{NEEDPIN}};
+const S={en:{shots:"Screenshots",videos:"Videos",all:"All",games:"All games",select:"Select",cancel:"Cancel",items:"items",download:"Download",downloadSel:"Download",selected:"selected",close:"Close",video:"VIDEO",videoNote:"Clips download as MP4 files.",empty:"No screenshots or clips here.",more:"Show more",pinTitle:"Enter the PIN shown on your Switch",pinBtn:"Open gallery",pinErr:"Wrong PIN",selAll:"Select all",loading:"Loading...",offline:"Can't reach the Switch. Is NXGallery still on the Share screen?"},
+es:{shots:"Capturas",videos:"Videos",all:"Todo",games:"Todos los juegos",select:"Seleccionar",cancel:"Cancelar",items:"elementos",download:"Descargar",downloadSel:"Descargar",selected:"seleccionados",close:"Cerrar",video:"VIDEO",videoNote:"Los clips se descargan como archivos MP4.",empty:"No hay capturas ni clips aquí.",more:"Ver más",pinTitle:"Escribe el PIN que aparece en tu Switch",pinBtn:"Abrir galería",pinErr:"PIN incorrecto",selAll:"Seleccionar todo",loading:"Cargando...",offline:"No se puede conectar con la Switch. ¿Sigue NXGallery en la pantalla Compartir?"}}[LANG]||{};
+const $=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k==="on")for(const ev in a.on)e.addEventListener(ev,a.on[ev]);else if(k==="cls")e.className=a[k];else e.setAttribute(k,a[k])}for(const x of c)if(x!=null)e.append(x);return e};
+const q=p=>p+(p.includes("?")?"&":"?")+"k="+encodeURIComponent(K);
+const app=document.getElementById("app");
+let data=null,filter="all",game="",selMode=false,picked=new Set(),shown=60,view=[],cur=-1;
+
+function pinPage(err){
+  app.innerHTML="";
+  const inp=$("input",{inputmode:"numeric",maxlength:"6",autocomplete:"one-time-code"});
+  const go=()=>{location.href="/?k="+encodeURIComponent(inp.value.trim())};
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+  app.append($("div",{cls:"pin"},$("h1",{},"NX",$("span",{},"Gallery")),$("p",{},S.pinTitle),inp,$("div",{cls:"err"},err?S.pinErr:""),$("button",{cls:"chip primary",on:{click:go}},S.pinBtn)));
+  inp.focus();
+}
+
+async function load(){
+  try{const r=await fetch(q("/api/list"));if(r.status===403){pinPage(true);return}data=await r.json()}
+  catch(e){app.innerHTML="";app.append($("p",{cls:"empty"},S.offline));return}
+  for(const i of data.sel||[])picked.add(i);
+  if(picked.size)selMode=true;
+  render();
+}
+
+function compute(){
+  view=data.items.filter(it=>(filter==="all"||(filter==="v")===!!it.v)&&(!game||it.g===game));
+  const front=view.filter(it=>picked.has(it.i)&&(data.sel||[]).includes(it.i));
+  if(front.length&&!game&&filter==="all"){const rest=view.filter(it=>!front.includes(it));view=front.concat(rest)}
+}
+
+function render(){
+  compute();
+  document.body.classList.toggle("sel",selMode);
+  app.innerHTML="";
+  const games=[...new Set(data.items.map(i=>i.g))].sort((a,b)=>a.localeCompare(b));
+  const chip=(id,label)=>$("button",{cls:"chip"+(filter===id?" on":""),on:{click:()=>{filter=id;shown=60;render()}}},label);
+  const sel=$("select",{on:{change:e=>{game=e.target.value;shown=60;render()}}},$("option",{value:""},S.games),...games.map(g=>{const o=$("option",{value:g},g);if(g===game)o.selected=true;return o}));
+  const selBtn=$("button",{cls:"btn"+(selMode?" on":""),on:{click:()=>{selMode=!selMode;if(!selMode)picked.clear();render()}}},selMode?S.cancel:S.select);
+  app.append($("header",{},$("div",{cls:"top"},$("h1",{},"NX",$("span",{},"Gallery")),$("span",{cls:"count"},view.length+" "+S.items)),
+    $("div",{cls:"bar"},chip("all",S.all),chip("s",S.shots),chip("v",S.videos),sel,selBtn)));
+  const main=$("main");app.append(main);
+  if(!view.length){main.append($("p",{cls:"empty"},S.empty))}
+  let day=null,grid=null;
+  view.slice(0,shown).forEach((it,idx)=>{
+    if(it.d!==day){day=it.d;main.append($("div",{cls:"day"},it.dl));grid=$("div",{cls:"grid"});main.append(grid)}
+    const card=$("div",{cls:"card"+(picked.has(it.i)?" picked":""),on:{click:()=>{if(selMode){picked.has(it.i)?picked.delete(it.i):picked.add(it.i);card.classList.toggle("picked");upd()}else open(idx)}}},
+      $("img",{src:q("/t/"+it.i),loading:"lazy",alt:""}),it.v?$("span",{cls:"vid"},"▶ "+S.video):null,$("span",{cls:"chk"}));
+    grid.append(card);
+  });
+  if(view.length>shown)main.append($("button",{cls:"chip more",on:{click:()=>{shown+=60;render()}}},S.more+" ("+(view.length-shown)+")"));
+  const info=$("span",{cls:"info"});
+  const dl=$("button",{cls:"chip primary",on:{click:downloadPicked}},S.downloadSel);
+  const all=$("button",{cls:"chip",on:{click:()=>{view.forEach(it=>picked.add(it.i));render()}}},S.selAll);
+  app.append($("div",{cls:"dock"},info,all,dl));
+  function upd(){info.textContent=picked.size+" "+S.selected;dl.disabled=!picked.size}
+  upd();
+}
+
+function downloadPicked(){
+  const ids=[...picked];let n=0;
+  const step=()=>{if(n>=ids.length)return;const a=$("a",{href:q("/f/"+ids[n]),download:""});document.body.append(a);a.click();a.remove();n++;setTimeout(step,900)};
+  step();
+}
+
+let lb=null;
+function open(idx){
+  cur=idx;
+  if(!lb){
+    lb=$("div",{cls:"lb"});document.body.append(lb);
+    document.addEventListener("keydown",e=>{if(!lb.classList.contains("open"))return;if(e.key==="Escape")close();if(e.key==="ArrowLeft")move(-1);if(e.key==="ArrowRight")move(1)});
+    let sx=null;lb.addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});
+    lb.addEventListener("touchend",e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60)move(dx<0?1:-1);sx=null});
+  }
+  const it=view[cur];lb.innerHTML="";
+  lb.append($("div",{cls:"head"},$("div",{cls:"t"},$("div",{cls:"g"},it.g),$("div",{cls:"d"},it.t)),$("button",{cls:"btn",on:{click:close}},S.close)),
+    $("div",{cls:"stage"},$("img",{src:q(it.v?"/t/"+it.i:"/v/"+it.i),alt:""}),it.v?$("div",{cls:"note"},"▶ "+S.videoNote):null,
+      $("button",{cls:"nav prev",on:{click:()=>move(-1)}},"‹"),$("button",{cls:"nav next",on:{click:()=>move(1)}},"›")),
+    $("div",{cls:"foot"},$("a",{cls:"btn primary chip",href:q("/f/"+it.i),download:""},S.download)));
+  lb.classList.add("open");
+}
+function move(d){const n=cur+d;if(n>=0&&n<view.length)open(n)}
+function close(){lb.classList.remove("open")}
+
+if(NEEDPIN&&!K)pinPage(false);else load();
+</script>
+</body>
+</html>

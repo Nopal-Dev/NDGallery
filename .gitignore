@@ -1,0 +1,10 @@
+build/
+*.elf
+*.nacp
+*.nro
+*.map
+pc/nxgallery_pc
+pc/out/
+pc/sample/
+pc_config/
+.deps/

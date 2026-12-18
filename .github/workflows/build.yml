@@ -1,0 +1,55 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git python3 patch make ca-certificates
+
+      - name: Cache FFmpeg and mbedtls
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ hashFiles('tools/build_deps.sh') }}
+
+      - name: Build FFmpeg and mbedtls
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: ./tools/build_deps.sh "$GITHUB_WORKSPACE/.deps"
+
+      - name: Check version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          grep -q "APP_VERSION \"$TAG\"" source/common.h || { echo "Tag $TAG does not match APP_VERSION in source/common.h"; exit 1; }
+
+      - name: Build NXGallery.nro
+        run: make DEPS="$GITHUB_WORKSPACE/.deps"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NXGallery
+          path: NXGallery.nro
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: NXGallery.nro
+          body_path: RELEASE_NOTES.md
