@@ -1,3 +1,5 @@
-- Smoother clips: the clip is loaded into memory, sound runs on its own thread and the decoder skips work when the console falls behind / Clips más fluidos: el clip se carga en memoria, el sonido va en su propio hilo y el decodificador se aligera cuando la consola se atrasa
-- Press Y while a clip plays to see performance numbers / Presiona Y mientras se reproduce un clip para ver el rendimiento
-- Tip when NXGallery runs from the Album (less CPU): open it holding R while starting a game / Aviso cuando NXGallery se abre desde el Álbum (menos CPU): ábrelo manteniendo R al iniciar un juego
+## NXGallery 0.2.2
+
+- Gestos táctiles en el visor: pellizca para hacer zoom (hasta 4x), arrastra con un dedo para moverte por la foto ampliada, doble toque para acercar en ese punto o volver a 1x, y desliza para pasar a la siguiente o anterior.
+- Hora y batería en la barra de arriba (en verde cuando está cargando, en rojo con 15% o menos).
+- La app recuerda dónde te quedaste: al volver a abrirla regresa a la misma pestaña, filtro de juego y foto.

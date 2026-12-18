@@ -10,7 +10,7 @@
 
 static Framebuffer s_fb;
 static PadState    s_pad;
-static bool        s_net, s_nifm, s_pl, s_set;
+static bool        s_net, s_nifm, s_pl, s_set, s_psm;
 static PlFontData  s_font;
 static bool        s_was_touching;
 static u32         s_repeat_mask;
@@ -21,6 +21,7 @@ bool plat_init(void) {
     s_pl = R_SUCCEEDED(plInitialize(PlServiceType_User));
     s_net = R_SUCCEEDED(socketInitializeDefault());
     s_nifm = R_SUCCEEDED(nifmInitialize(NifmServiceType_User));
+    s_psm = R_SUCCEEDED(psmInitialize());
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&s_pad);
     hidInitializeTouchScreen();
@@ -33,6 +34,7 @@ bool plat_init(void) {
 
 void plat_exit(void) {
     framebufferClose(&s_fb);
+    if (s_psm) psmExit();
     if (s_nifm) nifmExit();
     if (s_net) socketExit();
     if (s_pl) plExit();
@@ -85,7 +87,9 @@ void plat_input(Input *in) {
     in->touch_start = touching && !s_was_touching;
     in->touch_end = !touching && s_was_touching;
     in->touching = touching;
+    in->touch_count = touching ? (int)ts.count : 0;
     if (touching) { in->tx = (int)ts.touches[0].x; in->ty = (int)ts.touches[0].y; }
+    if (touching && ts.count > 1) { in->tx2 = (int)ts.touches[1].x; in->ty2 = (int)ts.touches[1].y; }
     s_was_touching = touching;
 }
 
@@ -259,4 +263,25 @@ void plat_audio_close(void) {
 bool plat_is_applet_mode(void) {
     AppletType t = appletGetAppletType();
     return t != AppletType_Application && t != AppletType_SystemApplication;
+}
+
+bool plat_clock(int *hour, int *minute) {
+    u64 ts = 0;
+    TimeCalendarTime cal;
+    TimeCalendarAdditionalInfo info;
+    if (R_FAILED(timeGetCurrentTime(TimeType_LocalSystemClock, &ts)) || R_FAILED(timeToCalendarTimeWithMyRule(ts, &cal, &info))) return false;
+    *hour = cal.hour;
+    *minute = cal.minute;
+    return true;
+}
+
+bool plat_battery(int *percent, bool *charging) {
+    if (!s_psm) return false;
+    u32 pct = 0;
+    PsmChargerType ct = PsmChargerType_Unconnected;
+    if (R_FAILED(psmGetBatteryChargePercentage(&pct))) return false;
+    psmGetChargerType(&ct);
+    *percent = (int)pct;
+    *charging = ct != PsmChargerType_Unconnected;
+    return true;
 }

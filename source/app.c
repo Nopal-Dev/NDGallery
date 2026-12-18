@@ -9,6 +9,7 @@
 #include <string.h>
 #include <math.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 AlbumItem *g_items;
 int        g_item_count;
@@ -59,7 +60,13 @@ static int    s_vfocus;          // view index
 static Image  s_full;
 static int    s_full_for = -1;
 static bool   s_full_failed;
-static int    s_zoom = 1;
+static float  s_zoom = 1;
+static bool   s_pinch;
+static float  s_pinch_d0, s_pinch_z0;
+static int    s_drag_x, s_drag_y, s_touch_y0v;
+static bool   s_vmoved;
+static u64    s_last_tap;
+static int    s_last_tap_x, s_last_tap_y;
 static float  s_panx, s_pany;
 static bool   s_full_pending;
 
@@ -261,6 +268,83 @@ bool app_init(void) {
     return s_jpg != NULL;
 }
 
+/* ---------------- remember where the user was ---------------- */
+static void state_path(char *out, size_t len) { snprintf(out, len, "%s/state.ini", plat_config_dir()); }
+
+static void save_state(void) {
+    if (!s_scanned) return;
+    char p[256];
+    state_path(p, sizeof p);
+    mkdir(plat_config_dir(), 0777);
+    FILE *f = fopen(p, "w");
+    if (!f) return;
+    fprintf(f, "tab=%d\nscreen=%d\n", s_tab, (s_screen == SCR_GAMES || (s_screen != SCR_GALLERY && s_tab == 3)) ? 1 : 0);
+    if (s_game_filter >= 0 && s_game_filter < g_game_count) fprintf(f, "game=%016llx\n", (unsigned long long)g_games[s_game_filter].app_id);
+    if (g_game_count && s_games_focus >= 0 && s_games_focus < g_game_count)
+        fprintf(f, "games_focus=%016llx\n", (unsigned long long)g_games[s_game_order[s_games_focus]].app_id);
+    int fi = (s_screen == SCR_VIEWER) ? s_vfocus : s_focus;
+    if (s_view_count && fi >= 0 && fi < s_view_count) {
+        const AlbumItem *it = &g_items[s_view[fi]];
+        fprintf(f, "item=%016llx-%04d%02d%02d%02d%02d%02d-%d\n", (unsigned long long)it->app_id, it->year, it->month, it->day,
+                it->hour, it->minute, it->second, it->sub);
+    }
+    fprintf(f, "scroll=%d\n", (int)s_scroll_target);
+    fclose(f);
+}
+
+static int find_game(u64 app_id) {
+    for (int i = 0; i < g_game_count; i++) if (g_games[i].app_id == app_id) return i;
+    return -1;
+}
+
+static void restore_state(void) {
+    char p[256];
+    state_path(p, sizeof p);
+    FILE *f = fopen(p, "r");
+    if (!f) return;
+    int tab = 0, screen = 0, scroll = 0;
+    unsigned long long game = 0, gfocus = 0, iapp = 0;
+    int y = 0, mo = 0, d = 0, h = 0, mi = 0, se = 0, sub = 0;
+    bool have_game = false, have_gfocus = false, have_item = false;
+    char line[160];
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "tab=%d", &tab) == 1) continue;
+        if (sscanf(line, "screen=%d", &screen) == 1) continue;
+        if (sscanf(line, "scroll=%d", &scroll) == 1) continue;
+        if (sscanf(line, "games_focus=%llx", &gfocus) == 1) { have_gfocus = true; continue; }
+        if (sscanf(line, "game=%llx", &game) == 1) { have_game = true; continue; }
+        if (sscanf(line, "item=%llx-%4d%2d%2d%2d%2d%2d-%d", &iapp, &y, &mo, &d, &h, &mi, &se, &sub) == 8) have_item = true;
+    }
+    fclose(f);
+    if (tab < 0 || tab > 3) tab = 0;
+    if (have_gfocus) {
+        int gi = find_game((u64)gfocus);
+        for (int i = 0; i < g_game_count; i++) if (s_game_order[i] == gi) s_games_focus = i;
+    }
+    if (screen == 1 && !have_game) { s_tab = 3; s_screen = SCR_GAMES; return; }
+    s_tab = tab == 3 ? 0 : tab;
+    s_game_filter = have_game ? find_game((u64)game) : -1;
+    rebuild_view(false);
+    if (!have_item) return;
+    for (int k = 0; k < s_view_count; k++) {
+        const AlbumItem *it = &g_items[s_view[k]];
+        if (it->app_id == (u64)iapp && it->year == y && it->month == mo && it->day == d && it->hour == h &&
+            it->minute == mi && it->second == se && it->sub == sub) {
+            while (s_loaded <= k && s_loaded < s_view_count) s_loaded += g_set.initial_items;
+            if (s_loaded > s_view_count) s_loaded = s_view_count;
+            build_rows();
+            s_focus = k;
+            float maxs = (float)(s_content_h - (SCREEN_H - TOP_H - BOTTOM_H));
+            s_scroll_target = (float)scroll;
+            if (s_scroll_target > maxs) s_scroll_target = maxs > 0 ? maxs : 0;
+            if (s_scroll_target < 0) s_scroll_target = 0;
+            ensure_focus_visible();
+            s_scroll = s_scroll_target;
+            break;
+        }
+    }
+}
+
 static void do_scan(void) {
     s_scan_ok = album_scan(&g_items, &g_item_count, &g_games, &g_game_count);
     s_scanned = true;
@@ -271,10 +355,12 @@ static void do_scan(void) {
     for (int i = 0; i < g_game_count; i++) s_game_order[i] = i;
     qsort(s_game_order, (size_t)g_game_count, sizeof(int), cmp_game);
     rebuild_view(false);
+    restore_state();
     if (g_set.auto_update) updater_check();
 }
 
 void app_exit(void) {
+    save_state();
     player_stop();
     server_stop();
     for (int i = 0; i < CACHE_N; i++) image_free(&s_cache[i].img);
@@ -482,16 +568,34 @@ static void player_sync(void) {
     if (plat_is_applet_mode() && !tip_shown) { tip_shown = true; s_applet_tip_until = plat_ms() + 7000; }
 }
 
+static void clamp_pan(void) {
+    float lim = 0.5f - 0.5f / s_zoom;
+    if (lim < 0) lim = 0;
+    if (s_panx > lim) s_panx = lim;
+    if (s_panx < -lim) s_panx = -lim;
+    if (s_pany > lim) s_pany = lim;
+    if (s_pany < -lim) s_pany = -lim;
+}
+
 static void viewer_input(const Input *in) {
     u32 d = in->down;
     bool is_vid = g_items[s_view[s_vfocus]].is_video;
     if (d || in->touch_start) s_osd_until = plat_ms() + 3000;
+    // touch bookkeeping
+    if (in->touch_start) {
+        s_touch_x0 = s_drag_x = in->tx;
+        s_touch_y0v = s_drag_y = in->ty;
+        s_vmoved = false;
+        s_pinch = false;
+    }
+    if (in->touching && (abs(in->tx - s_touch_x0) > 14 || abs(in->ty - s_touch_y0v) > 14)) s_vmoved = true;
+
     if (is_vid && s_player) {
         if (d & BTN_A) player_toggle_pause(s_player);
         if (d & BTN_Y) s_show_stats = !s_show_stats;
         if (d & BTN_LEFT) player_seek(s_player, player_position(s_player) - 5);
         if (d & BTN_RIGHT) player_seek(s_player, player_position(s_player) + 5);
-        if (in->touch_end && abs(in->tx - s_touch_x0) <= 20 && in->ty > 120 && in->ty < SCREEN_H - 120) player_toggle_pause(s_player);
+        if (in->touch_end && !s_vmoved && in->ty > 120 && in->ty < SCREEN_H - 120) player_toggle_pause(s_player);
         d &= ~(BTN_LEFT | BTN_RIGHT);
     }
     if (d & BTN_B) { player_stop(); s_screen = s_back_to; image_free(&s_full); s_full_for = -1; s_focus = s_vfocus; ensure_focus_visible(); s_dirty = true; return; }
@@ -506,24 +610,70 @@ static void viewer_input(const Input *in) {
     int nv = s_vfocus;
     if (d & (BTN_LEFT | BTN_L)) nv--;
     if (d & (BTN_RIGHT | BTN_R)) nv++;
-    if (in->touch_end && abs(in->tx - s_touch_x0) > 80) nv += (in->tx < s_touch_x0) ? 1 : -1;
-    if (in->touch_start) s_touch_x0 = in->tx;
+
+    if (!is_vid) {
+        // two fingers: pinch to zoom
+        if (in->touching && in->touch_count >= 2) {
+            float dx = (float)(in->tx2 - in->tx), dy = (float)(in->ty2 - in->ty);
+            float dist = sqrtf(dx * dx + dy * dy);
+            if (!s_pinch) { s_pinch = true; s_pinch_d0 = dist > 1 ? dist : 1; s_pinch_z0 = s_zoom; }
+            float z = s_pinch_z0 * dist / s_pinch_d0;
+            if (z < 1) z = 1;
+            if (z > 4) z = 4;
+            if (fabsf(z - s_zoom) > 0.001f) { s_zoom = z; clamp_pan(); s_dirty = true; }
+            s_vmoved = true;
+            s_drag_x = in->tx;
+            s_drag_y = in->ty;
+        } else if (in->touching) {
+            // one finger: drag to move around a zoomed photo
+            if (s_zoom > 1.01f && s_vmoved) {
+                s_panx -= (in->tx - s_drag_x) / (SCREEN_W * s_zoom);
+                s_pany -= (in->ty - s_drag_y) / (SCREEN_H * s_zoom);
+                clamp_pan();
+                s_dirty = true;
+            }
+            s_drag_x = in->tx;
+            s_drag_y = in->ty;
+        }
+    }
+    if (in->touch_end) {
+        int dx = in->tx - s_touch_x0, dy = in->ty - s_touch_y0v;
+        if (!s_pinch && s_zoom <= 1.01f && abs(dx) > 80 && abs(dx) > abs(dy)) {
+            nv += dx < 0 ? 1 : -1;               // swipe to the next / previous item
+        } else if (!s_pinch && !s_vmoved && !is_vid) {
+            u64 now = plat_ms();
+            if (now - s_last_tap < 350 && abs(in->tx - s_last_tap_x) < 60 && abs(in->ty - s_last_tap_y) < 60) {
+                // double tap: zoom in on that spot, or back out
+                if (s_zoom > 1.01f) { s_zoom = 1; s_panx = s_pany = 0; }
+                else {
+                    s_zoom = 2.5f;
+                    s_panx = (float)in->tx / SCREEN_W - 0.5f;
+                    s_pany = (float)in->ty / SCREEN_H - 0.5f;
+                    clamp_pan();
+                }
+                s_last_tap = 0;
+                s_dirty = true;
+            } else {
+                s_last_tap = now;
+                s_last_tap_x = in->tx;
+                s_last_tap_y = in->ty;
+            }
+        }
+        s_pinch = false;
+    }
+
     if (nv >= 0 && nv < s_view_count && nv != s_vfocus) {
         s_vfocus = nv;
         if (s_vfocus >= s_loaded) { s_loaded = s_vfocus + 1; build_rows(); }
         s_zoom = 1; s_panx = s_pany = 0; s_full_pending = true; s_dirty = true;
     }
     bool vid = g_items[s_view[s_vfocus]].is_video;
-    if (d & BTN_ZR && s_zoom < 4 && !vid) { s_zoom *= 2; s_dirty = true; }
-    if (d & BTN_ZL && s_zoom > 1) { s_zoom /= 2; if (s_zoom == 1) s_panx = s_pany = 0; s_dirty = true; }
-    if (s_zoom > 1 && (fabsf(in->lx) > 0.15f || fabsf(in->ly) > 0.15f)) {
-        float lim = 0.5f - 0.5f / s_zoom;
+    if (d & BTN_ZR && s_zoom < 4 && !vid) { s_zoom = s_zoom * 2 > 4 ? 4 : s_zoom * 2; s_dirty = true; }
+    if (d & BTN_ZL && s_zoom > 1.01f) { s_zoom /= 2; if (s_zoom < 1.01f) { s_zoom = 1; s_panx = s_pany = 0; } clamp_pan(); s_dirty = true; }
+    if (s_zoom > 1.01f && (fabsf(in->lx) > 0.15f || fabsf(in->ly) > 0.15f)) {
         s_panx += in->lx * 0.02f / s_zoom;
         s_pany -= in->ly * 0.02f / s_zoom;
-        if (s_panx > lim) s_panx = lim;
-        if (s_panx < -lim) s_panx = -lim;
-        if (s_pany > lim) s_pany = lim;
-        if (s_pany < -lim) s_pany = -lim;
+        clamp_pan();
         s_dirty = true;
     }
 }
@@ -618,6 +768,17 @@ bool app_update(const Input *in) {
         s_dirty = true;
     }
     if (s_toast_until && plat_ms() > s_toast_until) { s_toast_until = 0; s_dirty = true; }
+    {
+        static int last_min = -1, last_pct = -1;
+        static u64 next_check;
+        if (plat_ms() >= next_check) {
+            next_check = plat_ms() + 2000;
+            int h, m, pct = -1;
+            bool ch;
+            if (plat_clock(&h, &m) && m != last_min) { last_min = m; s_dirty = true; }
+            if (plat_battery(&pct, &ch) && pct != last_pct) { last_pct = pct; s_dirty = true; }
+        }
+    }
     return true;
 }
 
@@ -658,6 +819,36 @@ static int hit_tab(int tx, int ty) {
     return -1;
 }
 
+// clock and battery at the right edge; returns the width used
+static int draw_status(Canvas *c, Theme *t, int right_x, int baseline) {
+    int x = right_x;
+    int pct = 0;
+    bool charging = false;
+    if (plat_battery(&pct, &charging)) {
+        int bw = 34, bh = 18, by = baseline - 15;
+        x -= bw + 4;
+        gfx_rrect_outline(c, x, by, bw, bh, 4, 2, t->text2, 255);
+        gfx_rrect(c, x + bw, by + 5, 4, bh - 10, 1, t->text2, 255);
+        int fill = (bw - 8) * (pct < 0 ? 0 : pct > 100 ? 100 : pct) / 100;
+        u32 col = charging ? 0x2FBF71 : (pct <= 15 ? 0xFF4D5E : t->text);
+        if (fill > 0) gfx_rect(c, x + 4, by + 4, fill, bh - 8, col, 255);
+        char p[16];
+        snprintf(p, sizeof p, "%d%%", pct);
+        int pw = text_width(18, p);
+        x -= pw + 8;
+        text_draw(c, x, baseline, 18, t->text2, p);
+    }
+    int h, m;
+    if (plat_clock(&h, &m)) {
+        char tm[16];
+        snprintf(tm, sizeof tm, "%d:%02d", h, m);
+        int tw = text_width(20, tm);
+        x -= tw + 20;
+        text_draw(c, x, baseline, 20, t->text, tm);
+    }
+    return right_x - x;
+}
+
 static void draw_top(Canvas *c, Theme *t, const char *right) {
     gfx_rect(c, 0, 0, SCREEN_W, TOP_H, t->bg, 255);
     int x = MARGIN;
@@ -674,9 +865,11 @@ static void draw_top(Canvas *c, Theme *t, const char *right) {
         text_draw(c, x + 18, 49, 19, on ? t->on_accent : t->text, l);
         x += w + 10;
     }
+    int sw = draw_status(c, t, SCREEN_W - MARGIN, 49);
     if (right) {
         int w = text_width(18, right);
-        text_draw(c, SCREEN_W - MARGIN - w, 49, 18, t->text2, right);
+        int rx = SCREEN_W - MARGIN - sw - 28 - w;
+        if (rx > x) text_draw(c, rx, 49, 18, t->text2, right);
     }
     gfx_rect(c, 0, TOP_H - 1, SCREEN_W, 1, t->line, 255);
 }
@@ -778,10 +971,12 @@ static void render_gallery(Canvas *c, Theme *t) {
     if (s_game_filter >= 0) {
         // replace tabs' right text with the game name
         const char *gn = g_games[s_game_filter].name;
-        gfx_rect(c, 760, 0, SCREEN_W - 760, TOP_H - 1, t->bg, 255);
+        gfx_rect(c, 700, 0, SCREEN_W - 700, TOP_H - 1, t->bg, 255);
+        int sw = draw_status(c, t, SCREEN_W - MARGIN, 49);
+        int maxw = SCREEN_W - MARGIN - sw - 28 - 720;
         int w = text_width(20, gn);
-        if (w > 460) w = 460;
-        text_draw_fit(c, SCREEN_W - MARGIN - w, 49, 20, t->text, gn, 460);
+        if (w > maxw) w = maxw;
+        text_draw_fit(c, SCREEN_W - MARGIN - sw - 28 - w, 49, 20, t->text, gn, maxw);
     }
     draw_bottom(c, t);
     if (s_select_mode) {
@@ -874,9 +1069,9 @@ static void render_viewer(Canvas *c, Theme *t) {
     if (!th) { thumb_load(item); th = thumb_find(item); }
     if (!img && th && th->img.px) img = &th->img;
     if (img) {
-        if (s_zoom == 1 || it->is_video) gfx_image_fit(c, img, 0, 0, SCREEN_W, SCREEN_H);
+        if (s_zoom <= 1.01f || it->is_video) gfx_image_fit(c, img, 0, 0, SCREEN_W, SCREEN_H);
         else {
-            float sw = img->w / (float)s_zoom, sh = img->h / (float)s_zoom;
+            float sw = img->w / s_zoom, sh = img->h / s_zoom;
             float cx = img->w * (0.5f + s_panx), cy = img->h * (0.5f + s_pany);
             gfx_image_region(c, img, cx - sw / 2, cy - sh / 2, sw, sh, 0, 0, SCREEN_W, SCREEN_H);
         }
@@ -937,9 +1132,9 @@ static void render_viewer(Canvas *c, Theme *t) {
     char pos[32];
     snprintf(pos, sizeof pos, "%d / %d", s_vfocus + 1, s_view_count);
     text_draw(c, SCREEN_W - MARGIN - text_width(18, pos), 46, 18, 0xCCCCCC, pos);
-    if (s_zoom > 1 && !it->is_video) {
+    if (s_zoom > 1.01f && !it->is_video) {
         char z[16];
-        snprintf(z, sizeof z, "%dx", s_zoom);
+        snprintf(z, sizeof z, "%.1fx", s_zoom);
         gfx_rrect(c, SCREEN_W - MARGIN - 56, 62, 56, 30, 15, t->accent, 255);
         text_draw_center(c, SCREEN_W - MARGIN - 28, 83, 17, t->on_accent, z);
     }
@@ -978,6 +1173,7 @@ static void render_share(Canvas *c, Theme *t) {
     int x = MARGIN, y = 40;
     x += text_draw(c, x, y + 30, 30, t->text, "NX");
     text_draw(c, x, y + 30, 30, t->accent, "Gallery");
+    draw_status(c, t, SCREEN_W - MARGIN, y + 27);
     text_draw(c, MARGIN, y + 90, 34, t->text, T(S_SHARE_TITLE));
 
     int cardx = MARGIN, cardy = 170, cardw = SCREEN_W - 2 * MARGIN, cardh = 440;
@@ -1155,6 +1351,7 @@ static void render_settings(Canvas *c, Theme *t) {
     x += text_draw(c, x, 52, 30, t->text, "NX");
     x += text_draw(c, x, 52, 30, t->accent, "Gallery");
     text_draw(c, x + 24, 52, 30, t->text2, T(S_SETTINGS));
+    draw_status(c, t, SCREEN_W - MARGIN, 49);
     gfx_rect(c, 0, TOP_H - 1, SCREEN_W, 1, t->line, 255);
 
     static const StrId labels[SET_COUNT] = {S_SET_LANG, S_SET_THEME, S_SET_ACCENT, S_SET_INITIAL, S_SET_COLUMNS,

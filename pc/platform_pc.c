@@ -210,3 +210,8 @@ u64 plat_audio_played(void) {
 void plat_audio_flush(void) { pthread_mutex_lock(&s_am); s_written = s_played = 0; s_last = 0; pthread_mutex_unlock(&s_am); }
 void plat_audio_close(void) { s_aopen = false; }
 bool plat_is_applet_mode(void) { return getenv("NXG_APPLET") != NULL; }
+bool plat_clock(int *h, int *m) {
+    if (getenv("NXG_FAKE_TIME")) { *h = 15; *m = 43; return true; }
+    time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); *h = tm.tm_hour; *m = tm.tm_min; return true;
+}
+bool plat_battery(int *p, bool *c) { *p = 76; *c = false; return true; }

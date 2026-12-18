@@ -40,7 +40,8 @@ static void shot(const char *name) {
 static void press(u32 b) { frame(b); settle(12); }
 
 int main(int argc, char **argv) {
-    system("mkdir -p pc/out && rm -rf pc_config");
+    system("mkdir -p pc/out");
+    if (!(argc > 1 && !strcmp(argv[1], "restore"))) system("rm -rf pc_config");
     c.w = SCREEN_W; c.h = SCREEN_H; c.stride = SCREEN_W;
     c.px = malloc(sizeof(u32) * SCREEN_W * SCREEN_H);
     size_t fsz;
@@ -61,6 +62,52 @@ int main(int argc, char **argv) {
     settle(20);
     shot("01_gallery");
 
+    if (argc > 1 && !strcmp(argv[1], "restore")) { shot("r1_restored"); app_exit(); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "touch")) {
+        for (int i = 0; i < 5; i++) press(BTN_DOWN);
+        press(BTN_RIGHT);
+        // tap the focused cell twice -> opens viewer (first tap), then test gestures
+        press(BTN_A); settle(4);
+        // a photo? move right until it is a screenshot
+        shot("t0_viewer");
+        Input in = {0};
+        // pinch out from 200px to 500px apart around (800,300)
+        in.touching = true; in.touch_start = true; in.touch_count = 2; in.tx = 700; in.ty = 300; in.tx2 = 900; in.ty2 = 300;
+        app_update(&in); app_render(&c, false);
+        for (int k = 1; k <= 10; k++) {
+            Input m = {0}; m.touching = true; m.touch_count = 2; m.tx = 700 - k * 15; m.ty = 300; m.tx2 = 900 + k * 15; m.ty2 = 300;
+            app_update(&m); app_render(&c, false);
+        }
+        Input e = {0}; e.touch_end = true; e.tx = 550; e.ty = 300; app_update(&e); settle(2);
+        shot("t1_pinched");
+        // drag with one finger to pan
+        Input s1 = {0}; s1.touching = true; s1.touch_start = true; s1.touch_count = 1; s1.tx = 600; s1.ty = 400; app_update(&s1);
+        for (int k = 1; k <= 10; k++) { Input m = {0}; m.touching = true; m.touch_count = 1; m.tx = 600 + k * 30; m.ty = 400 + k * 10; app_update(&m); app_render(&c, false); }
+        Input e2 = {0}; e2.touch_end = true; e2.tx = 900; e2.ty = 500; app_update(&e2); settle(2);
+        shot("t2_panned");
+        // double tap -> back to 1x
+        for (int r = 0; r < 2; r++) {
+            Input a = {0}; a.touching = true; a.touch_start = true; a.touch_count = 1; a.tx = 400; a.ty = 300; app_update(&a);
+            Input b = {0}; b.touch_end = true; b.tx = 400; b.ty = 300; app_update(&b); usleep(50000);
+        }
+        settle(2); shot("t3_doubletap_out");
+        for (int r = 0; r < 2; r++) {
+            Input a = {0}; a.touching = true; a.touch_start = true; a.touch_count = 1; a.tx = 300; a.ty = 200; app_update(&a);
+            Input b = {0}; b.touch_end = true; b.tx = 300; b.ty = 200; app_update(&b); usleep(50000);
+        }
+        settle(2); shot("t4_doubletap_in");
+        for (int r = 0; r < 2; r++) {
+            Input a = {0}; a.touching = true; a.touch_start = true; a.touch_count = 1; a.tx = 300; a.ty = 200; app_update(&a);
+            Input b = {0}; b.touch_end = true; b.tx = 300; b.ty = 200; app_update(&b); usleep(50000);
+        }
+        // swipe left -> next
+        Input w = {0}; w.touching = true; w.touch_start = true; w.touch_count = 1; w.tx = 900; w.ty = 360; app_update(&w);
+        for (int k = 1; k <= 8; k++) { Input m = {0}; m.touching = true; m.touch_count = 1; m.tx = 900 - k * 60; m.ty = 360; app_update(&m); }
+        Input we = {0}; we.touch_end = true; we.tx = 420; we.ty = 360; app_update(&we); settle(4);
+        shot("t5_swiped_next");
+        app_exit();   // saves the position
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "video")) {
         press(BTN_R); press(BTN_R);          // Videos tab
         frame(BTN_A);                        // open first clip
