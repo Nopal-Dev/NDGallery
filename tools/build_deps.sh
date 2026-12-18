@@ -12,17 +12,29 @@ export PATH="$DEVKITPRO/devkitA64/bin:$PATH"
 mkdir -p "$WORK" "$PREFIX/include" "$PREFIX/lib"
 cd "$WORK"
 
+# git clone with retries (network hiccups happen on CI runners)
+clone() {
+  local dest="${@: -1}"
+  for i in 1 2 3 4 5; do
+    rm -rf "$dest"
+    git clone -q "$@" && return 0
+    echo "clone failed, retrying in $((i * 10)) s..." >&2
+    sleep $((i * 10))
+  done
+  return 1
+}
+
 if [ ! -d pp ]; then
-  git clone -q --depth 1 --filter=blob:none --sparse https://github.com/devkitPro/pacman-packages pp
-  git -C pp sparse-checkout set switch/ffmpeg switch/mbedtls
+  clone --depth 1 --filter=blob:none --sparse https://github.com/devkitPro/pacman-packages pp
+  for i in 1 2 3 4 5; do git -C pp sparse-checkout set switch/ffmpeg switch/mbedtls && break; sleep $((i * 10)); done
+  [ -f pp/switch/ffmpeg/ffmpeg-7.1.patch ] || { echo "could not fetch devkitPro patches" >&2; exit 1; }
 fi
 
 ARCHFLAGS="-D__SWITCH__ -O2 -march=armv8-a -mtune=cortex-a57 -mtp=soft -fPIC -ftls-model=local-exec -I$DEVKITPRO/libnx/include"
 
 # ---- mbedtls 2.28.10 ----
 if [ ! -f "$PREFIX/lib/libmbedtls.a" ] || [ ! -d "$PREFIX/include/mbedtls" ]; then
-  rm -rf mbedtls
-  git clone -q --depth 1 --branch v2.28.10 https://github.com/Mbed-TLS/mbedtls mbedtls
+  clone --depth 1 --branch v2.28.10 https://github.com/Mbed-TLS/mbedtls mbedtls
   ( cd mbedtls
     patch -Np1 -i ../pp/switch/mbedtls/mbedtls-2.28.10.patch
     python3 scripts/config.py set MBEDTLS_ENTROPY_HARDWARE_ALT
@@ -36,8 +48,7 @@ fi
 
 # ---- FFmpeg 7.1 (LGPL, only what is needed for album clips: H.264 + AAC in MP4) ----
 if [ ! -f "$PREFIX/lib/libavformat.a" ]; then
-  rm -rf ffmpeg
-  git clone -q --depth 1 --branch n7.1 https://github.com/FFmpeg/FFmpeg ffmpeg
+  clone --depth 1 --branch n7.1 https://github.com/FFmpeg/FFmpeg ffmpeg
   ( cd ffmpeg
     patch -Np1 -i ../pp/switch/ffmpeg/ffmpeg-7.1.patch
     ./configure --prefix="$PREFIX" --disable-shared --enable-static \
