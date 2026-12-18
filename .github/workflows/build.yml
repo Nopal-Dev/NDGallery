@@ -20,7 +20,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git python3 patch make ca-certificates
+          apt-get install -y --no-install-recommends git python3 patch make ca-certificates curl xz-utils
 
       - name: Cache FFmpeg and mbedtls
         id: deps-cache
